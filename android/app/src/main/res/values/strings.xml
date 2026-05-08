@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Aegis Secure</string>
+    <string name="title_activity_main">Aegis Secure</string>
+    <string name="package_name">com.aegis.secure</string>
+    <string name="custom_url_scheme">com.aegis.secure</string>
+</resources>

@@ -1,0 +1,17 @@
+{
+  "name": "Aegis Secure Node",
+  "short_name": "Aegis",
+  "description": "End-to-end encrypted secure communication node.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0c0d0e",
+  "theme_color": "#22c55e",
+  "icons": [
+    {
+      "src": "https://img.icons8.com/isometric/512/shield.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

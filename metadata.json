@@ -1,0 +1,6 @@
+{
+  "name": "Aegis Secure",
+  "description": "An end-to-end encrypted messaging and video calling platform with hardware-inspired design.",
+  "requestFramePermissions": ["camera", "microphone"],
+  "majorCapabilities": []
+}

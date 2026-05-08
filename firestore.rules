@@ -1,0 +1,97 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 0. Global Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // --- User Rules ---
+    match /users/{userId} {
+      allow get: if isSignedIn();
+      allow list: if isSignedIn(); // In this app, users can find each other
+      allow create, update: if isOwner(userId) && isValidUser(incoming());
+    }
+
+    function isValidUser(user) {
+      return user.uid == request.auth.uid 
+          && user.displayName is string && user.displayName.size() <= 100
+          && user.email is string && user.email.size() <= 255
+          && (user.photoURL == null || (user.photoURL is string && user.photoURL.size() <= 500))
+          && (user.status == null || user.status in ['online', 'offline'])
+          && (user.lastSeen == null || user.lastSeen is timestamp);
+    }
+
+    // --- Chat Rules ---
+    match /chats/{chatId} {
+      allow get: if isSignedIn() && request.auth.uid in existing().participants;
+      allow list: if isSignedIn() && request.auth.uid in resource.data.participants;
+      allow create: if isSignedIn() && request.auth.uid in incoming().participants && isValidChat(incoming());
+      allow update: if isSignedIn() && request.auth.uid in existing().participants && isValidChat(incoming());
+    }
+
+    function isValidChat(chat) {
+      return chat.participants is list 
+          && chat.participants.size() >= 2 
+          && chat.participants.size() <= 10;
+    }
+
+    // --- Message Rules ---
+    match /chats/{chatId}/messages/{messageId} {
+      allow read: if isSignedIn() && request.auth.uid in get(/databases/$(database)/documents/chats/$(chatId)).data.participants;
+      allow create: if isSignedIn() 
+          && request.auth.uid in get(/databases/$(database)/documents/chats/$(chatId)).data.participants
+          && incoming().senderId == request.auth.uid
+          && isValidMessage(incoming());
+      // No updates to messages in this secure app (immutable)
+      allow delete: if false; 
+    }
+
+    function isValidMessage(msg) {
+      return msg.senderId is string 
+          && (msg.text == null || (msg.text is string && msg.text.size() <= 5000))
+          && msg.type in ['text', 'image', 'video', 'file']
+          && msg.timestamp == request.time;
+    }
+
+    // --- Call Rules ---
+    match /calls/{callId} {
+      allow get: if isSignedIn() && (request.auth.uid == existing().callerId || request.auth.uid == existing().receiverId);
+      allow list: if isSignedIn() && (request.auth.uid == resource.data.callerId || request.auth.uid == resource.data.receiverId);
+      allow create: if isSignedIn() && incoming().callerId == request.auth.uid && isValidCall(incoming());
+      allow update: if isSignedIn() && (request.auth.uid == existing().callerId || request.auth.uid == existing().receiverId);
+      allow delete: if false;
+    }
+
+    function isValidCall(call) {
+      return call.callerId is string && call.receiverId is string && call.type in ['audio', 'video'];
+    }
+
+    match /calls/{callId}/candidates/{candidateId} {
+      allow read, write: if isSignedIn() 
+          && (request.auth.uid == get(/databases/$(database)/documents/calls/$(callId)).data.callerId 
+              || request.auth.uid == get(/databases/$(database)/documents/calls/$(callId)).data.receiverId);
+    }
+  }
+}
